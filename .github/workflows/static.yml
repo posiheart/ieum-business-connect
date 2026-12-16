@@ -1,0 +1,45 @@
+name: Deploy IEUM Connect to GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check JavaScript and prepare project-relative paths
+        run: |
+          node --check dist/app.js
+          mkdir _site
+          cp dist/app.js dist/styles.css _site/
+          sed -e 's|href="/styles.css"|href="./styles.css"|g' \
+              -e 's|src="/app.js"|src="./app.js"|g' dist/index.html > _site/index.html
+          grep -Fq 'href="./styles.css"' _site/index.html
+          grep -Fq 'src="./app.js"' _site/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
